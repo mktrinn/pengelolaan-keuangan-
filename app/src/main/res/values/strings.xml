@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">SakuKu</string>
+    <string name="nav_overview">Ringkasan</string>
+    <string name="nav_transactions">Transaksi</string>
+    <string name="nav_cards">Kartu</string>
+    <string name="nav_analytics">Analisis</string>
+    <string name="nav_backup">Cadangan</string>
+    <string name="sign_in_title">Kelola Keuangan Lebih Tenang</string>
+    <string name="sign_in_subtitle">Catat transaksi di SQLite perangkat, pantau grafik bulanan, atur foto kartu bank, dan sinkronkan aman ke cloud.</string>
+    <string name="sign_in_google_button">Masuk dengan Google</string>
+    <string name="skip_login_button">Lewati, Gunakan Mode Lokal</string>
+    <string name="widget_description">Lihat total saldo, ringkasan bulan ini, dan catat transaksi cepat dari layar utama.</string>
+</resources>

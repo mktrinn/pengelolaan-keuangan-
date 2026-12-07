@@ -1,0 +1,6 @@
+{
+  "name": "SakuKu",
+  "description": "Aplikasi pengelola keuangan pribadi Kotlin & Jetpack Compose dengan Room SQLite, grafik analisis bulanan, kartu bank foto kustom, ekspor/restore PDF/mmbak/SQLite/CSV, dan sinkronisasi Cloud Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

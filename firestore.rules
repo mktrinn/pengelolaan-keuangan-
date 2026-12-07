@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCurrency(code) {
+      return code is string && code in ['IDR', 'USD', 'SGD', 'MYR', 'EUR', 'JPY'];
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidBankCard(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 50 &&
+             data.lastFourDigits is string && data.lastFourDigits.size() <= 4 &&
+             data.cardType is string && data.cardType in ['DEBIT', 'CREDIT', 'EWALLET', 'STOCK', 'CRYPTO', 'MERCHANT', 'CASH', 'COIN'] &&
+             isValidCurrency(data.currency) &&
+             data.initialBalance is number &&
+             data.gradientPresetId is int && data.gradientPresetId >= 0 && data.gradientPresetId <= 20 &&
+             (!('customPhotoKey' in data) || (data.customPhotoKey is string && data.customPhotoKey.size() <= 120)) &&
+             (!('hidden' in data) || data.hidden is bool) &&
+             data.deleted is bool &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.cardId) &&
+             (!('targetCardId' in data) || isValidId(data.targetCardId)) &&
+             data.type is string && data.type in ['INCOME', 'EXPENSE', 'TRANSFER'] &&
+             data.amount is number && data.amount > 0 &&
+             isValidCurrency(data.currency) &&
+             isValidId(data.categoryId) &&
+             data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 60 &&
+             (!('subCategoryId' in data) || isValidId(data.subCategoryId)) &&
+             (!('subCategoryName' in data) || (data.subCategoryName is string && data.subCategoryName.size() <= 60)) &&
+             (!('feeAmount' in data) || (data.feeAmount is number && data.feeAmount >= 0)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.note is string && data.note.size() <= 300 &&
+             data.timestamp is int && data.timestamp >= 0 &&
+             data.deleted is bool &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCategory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.type is string && data.type in ['INCOME', 'EXPENSE'] &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+             data.colorHex is int &&
+             (!('parentId' in data) || isValidId(data.parentId)) &&
+             (!('emoji' in data) || (data.emoji is string && data.emoji.size() <= 16)) &&
+             (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000)) &&
+             data.deleted is bool &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    // --- User-Scoped Collections ---
+    match /users/{userId} {
+
+      // 1. Bank Cards & Wallets
+      match /cards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'bankName', 'lastFourDigits', 'cardType',
+                           'currency', 'initialBalance', 'gradientPresetId', 'deleted',
+                           'clientUpdatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'bankName', 'lastFourDigits', 'cardType',
+                           'currency', 'initialBalance', 'gradientPresetId', 'customPhotoKey',
+                           'hidden', 'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidBankCard(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         isValidBankCard(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'bankName', 'lastFourDigits', 'cardType',
+                           'currency', 'initialBalance', 'gradientPresetId', 'customPhotoKey',
+                           'hidden', 'deleted', 'clientUpdatedAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      // 2. Finance Transactions
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'cardId', 'type', 'amount', 'currency',
+                           'categoryId', 'categoryName', 'title', 'note', 'timestamp',
+                           'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'cardId', 'targetCardId', 'type', 'amount', 'currency',
+                           'categoryId', 'categoryName', 'subCategoryId', 'subCategoryName',
+                           'feeAmount', 'title', 'note', 'timestamp',
+                           'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidTransaction(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'cardId', 'targetCardId', 'type', 'amount', 'currency',
+                           'categoryId', 'categoryName', 'subCategoryId', 'subCategoryName',
+                           'feeAmount', 'title', 'note', 'timestamp',
+                           'deleted', 'clientUpdatedAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      // 3. Custom Categories & Sub-Categories
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(categoryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'type', 'iconKey', 'colorHex',
+                           'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'type', 'iconKey', 'colorHex',
+                           'parentId', 'emoji', 'sortOrder',
+                           'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidCategory(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(categoryId) &&
+                         isValidCategory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'type', 'iconKey', 'colorHex',
+                           'parentId', 'emoji', 'sortOrder',
+                           'deleted', 'clientUpdatedAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+    }
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "entities": {
+    "BankCard": {
+      "title": "BankCard",
+      "description": "Kartu bank, kartu kredit, dompet digital, atau kas milik pengguna yang terhubung dengan saldo transaksi.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID pemilik akun Google." },
+        "name": { "type": "string", "description": "Nama kartu atau dompet (1-60 karakter)." },
+        "bankName": { "type": "string", "description": "Nama bank atau penerbit (1-50 karakter)." },
+        "lastFourDigits": { "type": "string", "description": "4 digit terakhir nomor kartu (0-4 karakter)." },
+        "cardType": { "type": "string", "enum": ["DEBIT", "CREDIT", "EWALLET", "STOCK", "CRYPTO", "MERCHANT", "CASH", "COIN"], "description": "Jenis aset, kartu, atau dompet." },
+        "currency": { "type": "string", "enum": ["IDR", "USD", "SGD", "MYR", "EUR", "JPY"], "description": "Kode mata uang kartu." },
+        "initialBalance": { "type": "number", "description": "Saldo awal kartu." },
+        "gradientPresetId": { "type": "integer", "description": "Indeks preset gradien kartu (0-10)." },
+        "customPhotoKey": { "type": "string", "description": "Nama file foto kartu lokal opsional." },
+        "hidden": { "type": "boolean", "description": "Penanda apakah aset disembunyikan dari daftar utama." },
+        "deleted": { "type": "boolean", "description": "Penanda soft-delete untuk sinkronisasi." },
+        "clientUpdatedAt": { "type": "integer", "description": "Timestamp epoch milidetik untuk resolusi konflik sinkronisasi." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan dokumen (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan dokumen (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "name",
+        "bankName",
+        "lastFourDigits",
+        "cardType",
+        "currency",
+        "initialBalance",
+        "gradientPresetId",
+        "deleted",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Catatan transaksi pemasukan, pengeluaran, atau transfer antar kartu.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID pemilik akun Google." },
+        "cardId": { "type": "string", "description": "ID kartu sumber atau kartu utama transaksi." },
+        "targetCardId": { "type": "string", "description": "ID kartu tujuan opsional untuk transaksi TRANSFER." },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE", "TRANSFER"], "description": "Jenis transaksi." },
+        "amount": { "type": "number", "description": "Nominal transaksi (> 0)." },
+        "currency": { "type": "string", "enum": ["IDR", "USD", "SGD", "MYR", "EUR", "JPY"], "description": "Kode mata uang transaksi." },
+        "categoryId": { "type": "string", "description": "ID kategori transaksi." },
+        "categoryName": { "type": "string", "description": "Nama kategori saat transaksi dicatat." },
+        "subCategoryId": { "type": "string", "description": "ID sub-kategori opsional." },
+        "subCategoryName": { "type": "string", "description": "Nama sub-kategori opsional." },
+        "feeAmount": { "type": "number", "description": "Biaya admin transfer opsional." },
+        "title": { "type": "string", "description": "Judul atau deskripsi singkat transaksi." },
+        "note": { "type": "string", "description": "Catatan tambahan opsional." },
+        "timestamp": { "type": "integer", "description": "Waktu transaksi dalam epoch milidetik." },
+        "deleted": { "type": "boolean", "description": "Penanda soft-delete untuk sinkronisasi." },
+        "clientUpdatedAt": { "type": "integer", "description": "Timestamp epoch milidetik untuk resolusi konflik sinkronisasi." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan dokumen (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan dokumen (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "cardId",
+        "type",
+        "amount",
+        "currency",
+        "categoryId",
+        "categoryName",
+        "title",
+        "note",
+        "timestamp",
+        "deleted",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinanceCategory": {
+      "title": "FinanceCategory",
+      "description": "Kategori transaksi pemasukan atau pengeluaran yang dapat disinkronkan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID pemilik akun Google." },
+        "name": { "type": "string", "description": "Nama kategori (1-60 karakter)." },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"], "description": "Jenis kategori." },
+        "iconKey": { "type": "string", "description": "Kunci ikon Material." },
+        "colorHex": { "type": "integer", "description": "Warna aksen kategori dalam ARGB Long." },
+        "parentId": { "type": "string", "description": "ID kategori induk jika merupakan sub-kategori." },
+        "emoji": { "type": "string", "description": "Emoji opsional kategori atau sub-kategori." },
+        "sortOrder": { "type": "integer", "description": "Urutan tampilan kategori." },
+        "deleted": { "type": "boolean", "description": "Penanda soft-delete untuk sinkronisasi." },
+        "clientUpdatedAt": { "type": "integer", "description": "Timestamp epoch milidetik untuk sinkronisasi." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan dokumen." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan dokumen." }
+      },
+      "required": [
+        "userId",
+        "name",
+        "type",
+        "iconKey",
+        "colorHex",
+        "deleted",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/BankCard" },
+      "description": "Koleksi kartu bank dan dompet milik pengguna."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Koleksi transaksi keuangan milik pengguna."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/FinanceCategory" },
+      "description": "Koleksi kategori kustom milik pengguna."
+    }
+  }
+}
